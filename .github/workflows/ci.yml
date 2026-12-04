@@ -1,0 +1,122 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A new push to the same branch cancels the run that is still going for the old commit.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Least privilege: the jobs only need to read the code.
+permissions:
+  contents: read
+
+env:
+  NODE_VERSION: 22
+
+jobs:
+  api:
+    name: API · typecheck + build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: api/package.json # pnpm version comes from "packageManager"
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: api/pnpm-lock.yaml
+      # --frozen-lockfile: fail if package.json and the lockfile disagree, instead of quietly
+      # installing different versions than the ones that were tested.
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+
+  web:
+    name: Web · typecheck + build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build # tsc --noEmit + vite build
+
+  e2e:
+    name: E2E · Playwright
+    # No point running browser tests if the code does not even compile.
+    needs: [api, web]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: e2e/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: |
+            api/pnpm-lock.yaml
+            web/pnpm-lock.yaml
+            e2e/pnpm-lock.yaml
+
+      # api: the seed script. web: Playwright builds and serves it. e2e: the tests.
+      - name: Install dependencies
+        run: |
+          pnpm --dir api install --frozen-lockfile
+          pnpm --dir web install --frozen-lockfile
+          pnpm --dir e2e install --frozen-lockfile
+
+      # The same isolated stack as locally: API on 4100, Postgres on 5433.
+      # --wait returns only when both containers pass their healthchecks.
+      - name: Start API and database
+        run: pnpm --dir e2e stack:up
+
+      - name: Install Chromium
+        run: pnpm --dir e2e exec playwright install --with-deps chromium
+
+      - name: Run Playwright tests
+        run: pnpm --dir e2e test
+
+      # The HTML report is useful even when everything passes (timings, flaky tests).
+      - name: Upload HTML report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: e2e/playwright-report/
+          retention-days: 14
+
+      # Traces and screenshots exist only for failed tests.
+      - name: Upload traces of failed tests
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-traces
+          path: e2e/test-results/
+          retention-days: 14
+
+      # When a test fails because the API errored, its logs say why.
+      - name: API and database logs
+        if: ${{ failure() }}
+        run: docker compose -p talenthub-e2e -f docker-compose.yml logs --no-color
