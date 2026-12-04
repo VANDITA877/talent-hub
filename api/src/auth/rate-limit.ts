@@ -46,5 +46,6 @@ const FIFTEEN_MINUTES = 15 * 60 * 1000;
 // Per email + IP: stops guessing one account. Keyed with the IP so an attacker cannot lock a
 // real user out of their own account from somewhere else.
 export const accountLimiter = new FailureLimiter(10, FIFTEEN_MINUTES);
-// Per IP: stops one machine trying many different accounts.
-export const ipLimiter = new FailureLimiter(100, FIFTEEN_MINUTES);
+// Per IP: stops one machine trying many different accounts. Configurable because a test
+// environment sends every request from one IP and would otherwise lock itself out.
+export const ipLimiter = new FailureLimiter(Number(process.env.LOGIN_MAX_FAILURES_PER_IP ?? 100), FIFTEEN_MINUTES);

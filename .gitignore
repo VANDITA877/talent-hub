@@ -7,3 +7,4 @@ test-results/
 target/
 *.log
 .DS_Store
+.auth/
