@@ -1,9 +1,18 @@
 // Everything the UI knows about the API lives here: URLs, types and how errors look.
 
-const BASE_URL = (import.meta.env.VITE_API_URL ?? "http://localhost:4000").replace(/\/$/, "");
+const BASE_URL = (import.meta.env.VITE_API_URL ?? "/api").replace(/\/$/, "");
 
 export const STATUSES = ["active", "inactive"] as const;
 export type Status = (typeof STATUSES)[number];
+
+export type Role = "admin" | "viewer";
+
+export interface User {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+}
 
 export interface Employee {
   id: string;
@@ -66,6 +75,8 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   try {
     res = await fetch(BASE_URL + path, {
       ...init,
+      // Send the session cookie. Same-origin requests do anyway; this also covers a cross-origin API.
+      credentials: "include",
       headers: init.body ? { "Content-Type": "application/json" } : undefined,
     });
   } catch {
@@ -78,6 +89,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const body = await res.json().catch(() => null);
   if (!res.ok) {
     const err = body?.error;
+    // A 5xx without our error shape came from a proxy in front of the API (Vite locally,
+    // Vercel in production): the API itself is down or not answering.
+    if (!err && res.status >= 500) {
+      throw new ApiError(res.status, "API_UNAVAILABLE", "The server isn't responding. Try again in a moment.");
+    }
     throw new ApiError(
       res.status,
       err?.code ?? "UNKNOWN_ERROR",
@@ -110,3 +126,20 @@ export const deleteEmployee = (id: string) =>
 
 export const listDepartments = (signal?: AbortSignal) =>
   request<{ data: string[] }>("/departments", { signal }).then((r) => r.data);
+
+export const login = (email: string, password: string) =>
+  request<{ user: User }>("/auth/login", { method: "POST", body: JSON.stringify({ email, password }) }).then(
+    (r) => r.user,
+  );
+
+export const logout = () => request<void>("/auth/logout", { method: "POST" });
+
+// Not logged in is a normal answer here, not an error: return null.
+export async function getCurrentUser(signal?: AbortSignal): Promise<User | null> {
+  try {
+    return (await request<{ user: User }>("/auth/me", { signal })).user;
+  } catch (err) {
+    if (err instanceof ApiError && err.status === 401) return null;
+    throw err;
+  }
+}

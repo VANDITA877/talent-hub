@@ -13,6 +13,7 @@ import {
   type SortField,
   type Status,
 } from "../api";
+import { useCurrentUser } from "../auth";
 import { ConfirmDialog } from "../components/ConfirmDialog";
 import { formatDate, fullName } from "../format";
 import { useDebouncedValue, useDocumentTitle } from "../hooks";
@@ -57,6 +58,8 @@ export function EmployeeListPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
+  // Viewers see the list without Add/Edit/Delete. The API enforces this too (403).
+  const isAdmin = useCurrentUser().data?.role === "admin";
   const url = readUrl(searchParams);
 
   function updateUrl(
@@ -170,9 +173,11 @@ export function EmployeeListPage() {
     <>
       <div className="page-header">
         <h1>Employees</h1>
-        <Link to="/employees/new" state={fromState} className="button">
-          Add employee
-        </Link>
+        {isAdmin && (
+          <Link to="/employees/new" state={fromState} className="button">
+            Add employee
+          </Link>
+        )}
       </div>
 
       {/* role="status" is read out by screen readers when its text changes. */}
@@ -243,7 +248,7 @@ export function EmployeeListPage() {
           ) : (
             <>
               <h2>No employees yet</h2>
-              <p>Add your first employee to get started.</p>
+              <p>{isAdmin ? "Add your first employee to get started." : "Employees will appear here once an admin adds them."}</p>
             </>
           )}
         </section>
@@ -265,9 +270,11 @@ export function EmployeeListPage() {
                   <th scope="col">Job title</th>
                   <th scope="col">Status</th>
                   <SortHeader field="hireDate" label="Hire date" url={url} onSort={sortBy} />
-                  <th scope="col">
-                    <span className="visually-hidden">Actions</span>
-                  </th>
+                  {isAdmin && (
+                    <th scope="col">
+                      <span className="visually-hidden">Actions</span>
+                    </th>
+                  )}
                 </tr>
               </thead>
               <tbody>
@@ -283,24 +290,26 @@ export function EmployeeListPage() {
                     <td>
                       <time dateTime={e.hireDate}>{formatDate(e.hireDate)}</time>
                     </td>
-                    <td>
-                      <div className="row-actions">
-                        <Link to={`/employees/${e.id}/edit`} state={fromState} aria-label={`Edit ${fullName(e)}`}>
-                          Edit
-                        </Link>
-                        <button
-                          type="button"
-                          className="link-button danger-text"
-                          aria-label={`Delete ${fullName(e)}`}
-                          onClick={() => {
-                            remove.reset();
-                            setToDelete(e);
-                          }}
-                        >
-                          Delete
-                        </button>
-                      </div>
-                    </td>
+                    {isAdmin && (
+                      <td>
+                        <div className="row-actions">
+                          <Link to={`/employees/${e.id}/edit`} state={fromState} aria-label={`Edit ${fullName(e)}`}>
+                            Edit
+                          </Link>
+                          <button
+                            type="button"
+                            className="link-button danger-text"
+                            aria-label={`Delete ${fullName(e)}`}
+                            onClick={() => {
+                              remove.reset();
+                              setToDelete(e);
+                            }}
+                          >
+                            Delete
+                          </button>
+                        </div>
+                      </td>
+                    )}
                   </tr>
                 ))}
               </tbody>
