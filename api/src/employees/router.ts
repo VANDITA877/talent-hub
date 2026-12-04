@@ -1,4 +1,5 @@
 import { Router, type Request } from "express";
+import { requireRole } from "../auth/middleware.js";
 import { HttpError } from "../errors.js";
 import * as repo from "./repository.js";
 import { createEmployeeSchema, idSchema, listQuerySchema, updateEmployeeSchema } from "./schemas.js";
@@ -6,6 +7,8 @@ import { createEmployeeSchema, idSchema, listQuerySchema, updateEmployeeSchema }
 export const employeesRouter = Router();
 
 // Express 5 passes errors thrown in async handlers to the error handler, so no try/catch here.
+// Every route here needs a login (see app.ts). Changing data also needs the admin role.
+const adminOnly = requireRole("admin");
 
 const notFound = () => new HttpError(404, "EMPLOYEE_NOT_FOUND", "Employee not found");
 
@@ -41,14 +44,14 @@ employeesRouter.get("/:id", async (req, res) => {
   res.json(employee);
 });
 
-employeesRouter.post("/", async (req, res) => {
+employeesRouter.post("/", adminOnly, async (req, res) => {
   requireJson(req);
   const input = createEmployeeSchema.parse(req.body);
   const employee = await repo.createEmployee(input).catch(rethrowEmailTaken);
   res.status(201).location(`${req.baseUrl}/${employee.id}`).json(employee);
 });
 
-employeesRouter.patch("/:id", async (req, res) => {
+employeesRouter.patch("/:id", adminOnly, async (req, res) => {
   const id = parseId(req);
   requireJson(req);
   const input = updateEmployeeSchema.parse(req.body);
@@ -57,7 +60,7 @@ employeesRouter.patch("/:id", async (req, res) => {
   res.json(employee);
 });
 
-employeesRouter.delete("/:id", async (req, res) => {
+employeesRouter.delete("/:id", adminOnly, async (req, res) => {
   const deleted = await repo.deleteEmployee(parseId(req));
   if (!deleted) throw notFound();
   res.status(204).end();

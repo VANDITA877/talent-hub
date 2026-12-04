@@ -11,6 +11,8 @@ export function cors(allowedOrigins: string[]): RequestHandler {
     if (!origin || !allowedOrigins.includes(origin)) return next();
 
     res.setHeader("Access-Control-Allow-Origin", origin);
+    // Lets the browser send the session cookie on cross-origin calls from allowed origins.
+    res.setHeader("Access-Control-Allow-Credentials", "true");
     // Preflight: before a POST/PATCH/DELETE with a JSON body, the browser asks "may I?" with OPTIONS.
     if (req.method === "OPTIONS") {
       res.setHeader("Access-Control-Allow-Methods", "GET, POST, PATCH, DELETE");

@@ -1,4 +1,5 @@
 import { pathToFileURL } from "node:url";
+import { upsertUser } from "./auth/users.js";
 import { pool } from "./db.js";
 import { createEmployeeSchema, type CreateEmployee } from "./employees/schemas.js";
 
@@ -53,6 +54,12 @@ export function buildEmployees(): CreateEmployee[] {
   });
 }
 
+// Demo logins for local development and tests. Production users are made with `create-user`.
+export const DEMO_USERS = [
+  { email: "admin@talenthub.dev", name: "Admin User", role: "admin", password: "talenthub-admin" },
+  { email: "viewer@talenthub.dev", name: "Viewer User", role: "viewer", password: "talenthub-viewer" },
+] as const;
+
 export async function seed(): Promise<number> {
   // Seeding wipes the table. Never allow that against production data.
   if (process.env.NODE_ENV === "production") {
@@ -81,12 +88,13 @@ export async function seed(): Promise<number> {
   } finally {
     client.release();
   }
+  for (const user of DEMO_USERS) await upsertUser(user);
   return employees.length;
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   seed()
-    .then((count) => console.log(`Seeded ${count} employees`))
+    .then((count) => console.log(`Seeded ${count} employees and ${DEMO_USERS.length} demo users`))
     .catch((err) => {
       console.error(err.message);
       process.exitCode = 1;

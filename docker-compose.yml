@@ -19,7 +19,6 @@ services:
     build: ./api
     environment:
       DATABASE_URL: postgres://talenthub:talenthub@db:5432/talenthub
-      JWT_SECRET: dev-secret
       PORT: 4000
       CORS_ORIGIN: http://localhost:5173,http://localhost:4173
     ports:
