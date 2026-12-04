@@ -6,4 +6,5 @@ RUN pnpm install --frozen-lockfile
 COPY . .
 RUN pnpm build
 EXPOSE 4000
-CMD ["node", "dist/index.js"]
+# Migrate first, then start. `exec` makes node PID 1 so it receives SIGTERM directly on shutdown.
+CMD ["sh", "-c", "node dist/migrate.js && exec node dist/index.js"]
