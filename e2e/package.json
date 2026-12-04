@@ -1,0 +1,21 @@
+{
+  "name": "talenthub-e2e",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "stack:up": "docker compose -p talenthub-e2e --env-file stack.env -f ../docker-compose.yml up -d --build --wait",
+    "stack:down": "docker compose -p talenthub-e2e --env-file stack.env -f ../docker-compose.yml down -v",
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:ui": "playwright test --ui",
+    "report": "playwright show-report",
+    "typecheck": "tsc --noEmit"
+  },
+  "packageManager": "pnpm@10.28.1",
+  "devDependencies": {
+    "@playwright/test": "~1.65.2",
+    "@types/node": "^22.20.7",
+    "typescript": "~5.9.3"
+  }
+}
