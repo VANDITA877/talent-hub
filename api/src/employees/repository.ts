@@ -25,13 +25,14 @@ const SELECT = `
   updated_at AS "updatedAt"`;
 
 // Sorting by user input is only safe from a fixed list: column names cannot be $1 parameters.
-const SORT_SQL: Record<ListQuery["sort"], string> = {
-  firstName: "lower(first_name)",
-  lastName: "lower(last_name)",
-  email: "email",
-  department: "lower(department)",
-  hireDate: "hire_date",
-  createdAt: "created_at",
+// Names sort by the other name part next, so two Agarwals appear in first-name order.
+const SORT_SQL: Record<ListQuery["sort"], string[]> = {
+  firstName: ["lower(first_name)", "lower(last_name)"],
+  lastName: ["lower(last_name)", "lower(first_name)"],
+  email: ["email"],
+  department: ["lower(department)"],
+  hireDate: ["hire_date"],
+  createdAt: ["created_at"],
 };
 
 // Must match the expression in the search index (migration 002), or Postgres will not use the index.
@@ -76,9 +77,9 @@ export async function listEmployees(query: ListQuery) {
 
   const [rows, count] = await Promise.all([
     pool.query<Employee>(
-      // id as a tie-breaker: without it, rows with equal names can swap between pages.
+      // id as the final tie-breaker: without it, equal rows can swap between pages.
       `SELECT ${SELECT} FROM employees ${whereSql}
-       ORDER BY ${SORT_SQL[query.sort]} ${order}, id
+       ORDER BY ${SORT_SQL[query.sort].map((col) => `${col} ${order}`).join(", ")}, id
        LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
       [...params, query.limit, query.offset],
     ),
@@ -118,4 +119,12 @@ export async function updateEmployee(id: string, input: UpdateEmployee): Promise
 export async function deleteEmployee(id: string): Promise<boolean> {
   const { rowCount } = await pool.query("DELETE FROM employees WHERE id = $1", [id]);
   return rowCount === 1;
+}
+
+// Distinct departments for the UI's filter and form suggestions, so the UI never hard-codes them.
+export async function listDepartments(): Promise<string[]> {
+  const { rows } = await pool.query<{ department: string }>(
+    "SELECT DISTINCT department FROM employees ORDER BY department",
+  );
+  return rows.map((r) => r.department);
 }

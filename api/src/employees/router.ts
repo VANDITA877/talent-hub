@@ -62,3 +62,9 @@ employeesRouter.delete("/:id", async (req, res) => {
   if (!deleted) throw notFound();
   res.status(204).end();
 });
+
+export const departmentsRouter = Router();
+
+departmentsRouter.get("/", async (_req, res) => {
+  res.json({ data: await repo.listDepartments() });
+});
