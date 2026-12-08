@@ -1,0 +1,9 @@
+<!DOCTYPE suite SYSTEM "https://testng.org/testng-1.0.dtd">
+<!-- Test classes run in parallel: each one makes its own data (see TestData), so they never interfere. -->
+<suite name="TalentHub API" parallel="classes" thread-count="4">
+  <test name="API">
+    <packages>
+      <package name="dev.talenthub.apitests"/>
+    </packages>
+  </test>
+</suite>

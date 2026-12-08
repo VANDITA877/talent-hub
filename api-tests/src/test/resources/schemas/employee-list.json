@@ -1,0 +1,13 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "Page of employees",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["data", "total", "limit", "offset"],
+  "properties": {
+    "data": { "type": "array", "items": { "$ref": "resource:/schemas/employee.json#" } },
+    "total": { "type": "integer", "minimum": 0 },
+    "limit": { "type": "integer", "minimum": 1, "maximum": 100 },
+    "offset": { "type": "integer", "minimum": 0 }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/draft-04/schema#",
+  "title": "Logged-in user",
+  "description": "No password hash or any other secret may ever appear here.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["user"],
+  "properties": {
+    "user": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "email", "name", "role"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" },
+        "email": { "type": "string" },
+        "name": { "type": "string" },
+        "role": { "enum": ["admin", "viewer"] }
+      }
+    }
+  }
+}
