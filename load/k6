@@ -1,0 +1,17 @@
+#!/usr/bin/env sh
+# Runs k6 from its official Docker image, so nothing needs installing.
+#   ./load/k6 smoke.js
+#   ./load/k6 load.js -e DURATION=short
+#   BASE_URL=https://talenthub-api.onrender.com ./load/k6 smoke.js
+# --network host: inside the container, localhost:4100 is the e2e stack's API on this machine.
+set -eu
+dir=$(cd "$(dirname "$0")" && pwd)
+script=$1
+shift
+mkdir -p "$dir/results"
+exec docker run --rm -i --network host \
+  -u "$(id -u):$(id -g)" \
+  -v "$dir:/scripts" \
+  -e BASE_URL="${BASE_URL:-http://localhost:4100}" \
+  grafana/k6:2.4.0 run "/scripts/$script" \
+  --summary-export "/scripts/results/${script%.js}-summary.json" "$@"
