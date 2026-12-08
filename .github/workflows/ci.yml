@@ -120,3 +120,62 @@ jobs:
       - name: API and database logs
         if: ${{ failure() }}
         run: docker compose -p talenthub-e2e -f docker-compose.yml logs --no-color
+
+  api-tests:
+    name: API · RestAssured + k6 smoke
+    needs: [api]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: api/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: api/pnpm-lock.yaml
+      # Java for the RestAssured tests. cache: maven keeps downloaded libraries between runs.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: maven
+          cache-dependency-path: api-tests/pom.xml
+
+      # Only for the seed script.
+      - run: pnpm --dir api install --frozen-lockfile
+
+      # Same isolated stack as the e2e job: API on 4100, Postgres on 5433.
+      - name: Start API and database
+        run: docker compose -p talenthub-e2e --env-file e2e/stack.env -f docker-compose.yml up -d --build --wait
+
+      - name: Seed
+        run: pnpm --dir api seed
+        env:
+          DATABASE_URL: postgres://talenthub:talenthub@localhost:5433/talenthub
+          NODE_ENV: test
+
+      - name: RestAssured API tests
+        working-directory: api-tests
+        run: ./mvnw -B test
+
+      # One user, zero errors allowed. The full load test is not run here: GitHub's shared
+      # machines make timings too noisy to judge. Run it locally: ./load/k6 load.js
+      - name: k6 smoke test
+        run: ./load/k6 smoke.js
+
+      - name: Upload API test report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: api-test-report
+          path: |
+            api-tests/target/surefire-reports/
+            load/results/
+          retention-days: 14
+
+      - name: API and database logs
+        if: ${{ failure() }}
+        run: docker compose -p talenthub-e2e -f docker-compose.yml logs --no-color
